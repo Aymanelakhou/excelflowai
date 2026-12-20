@@ -1,0 +1,2 @@
+ALTER TABLE `file`
+MODIFY `size` BIGINT NOT NULL;

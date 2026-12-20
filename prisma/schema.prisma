@@ -1,0 +1,81 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+model user {
+  uploadSessions UploadSession[]
+
+  id             Int             @id @default(autoincrement())
+  name           String
+  email          String          @unique(map: "User_email_key")
+  password       String
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+  file           file[]
+  passwordResets PasswordReset[]
+}
+
+model file {
+  id           Int      @id @default(autoincrement())
+  userId       Int
+  originalName String
+  storedName   String   @unique(map: "File_storedName_key")
+  mimeType     String
+  size         BigInt
+  path         String
+  createdAt    DateTime @default(now())
+  user         user     @relation(fields: [userId], references: [id], onDelete: Cascade, map: "File_userId_fkey")
+
+  @@index([userId], map: "File_userId_idx")
+}
+
+model PasswordReset {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  tokenHash String   @unique
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  user user @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("password_reset")
+}
+
+model UploadSession {
+  id           String   @id @default(uuid()) @db.Char(36)
+  userId       Int
+  originalName String
+  mimeType     String
+  totalSize    BigInt
+  chunkSize    Int
+  totalChunks  Int
+  status       String   @default("pending")
+  expiresAt    DateTime
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  user   user          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  chunks UploadChunk[]
+
+  @@index([userId, status])
+  @@index([expiresAt])
+}
+
+model UploadChunk {
+  id         Int      @id @default(autoincrement())
+  uploadId   String   @db.Char(36)
+  chunkIndex Int
+  size       Int
+  checksum   String
+  createdAt  DateTime @default(now())
+
+  upload UploadSession @relation(fields: [uploadId], references: [id], onDelete: Cascade)
+
+  @@unique([uploadId, chunkIndex])
+}
